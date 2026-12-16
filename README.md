@@ -1,4 +1,5 @@
 [![Build and Test](https://github.com/drew2a/annotate-semgrep-action/actions/workflows/ci.yml/badge.svg)](https://github.com/drew2a/annotate-semgrep-action/actions/workflows/ci.yml)
+[![Used by](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/drew2a/annotate-semgrep-action/badges/usage.json)](https://github.com/drew2a/annotate-semgrep-action/blob/main/.github/workflows/usage-badge.yml)
 
 # Annotate Semgrep Action
 

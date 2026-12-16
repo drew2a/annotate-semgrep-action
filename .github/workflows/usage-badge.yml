@@ -1,0 +1,62 @@
+# Counts the public repositories whose workflows use this action and publishes the number
+# for the "used by" badge in the README. GitHub keeps no such statistic for actions, so the
+# count comes from code search: workflows that mention "<owner>/<repo>@". Private
+# repositories are invisible to it, and this repository itself is left out.
+#
+# The result is a shields.io endpoint file, usage.json, on the "badges" branch; the branch
+# holds that one file and is rewritten on every run. A pull request that changes this
+# workflow only prints the count, so the change can be checked without publishing anything.
+name: Usage badge
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/usage-badge.yml
+
+permissions:
+  contents: write
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Count the repositories that use this action
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          query="\"${GITHUB_REPOSITORY}@\" path:.github/workflows"
+          repos=$(gh api -X GET search/code -f q="$query" -f per_page=100 \
+                    --jq '.items[].repository.full_name' \
+                  | sort -u | grep -vxF "$GITHUB_REPOSITORY" || true)
+          count=$(printf '%s\n' "$repos" | grep -c . || true)
+
+          echo "Public repositories using ${GITHUB_REPOSITORY}: ${count}"
+          if [ -n "$repos" ]; then printf '  %s\n' $repos; fi
+
+          if [ "$count" = 1 ]; then message="1 repo"; else message="${count} repos"; fi
+          printf '{"schemaVersion": 1, "label": "used by", "message": "%s", "color": "blue"}\n' \
+            "$message" > "$RUNNER_TEMP/usage.json"
+          cat "$RUNNER_TEMP/usage.json"
+
+      - name: Publish the count for the badge
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          dir=$(mktemp -d)
+          cp "$RUNNER_TEMP/usage.json" "$dir/"
+          cd "$dir"
+          git init -q -b badges
+          git add usage.json
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -q -m "Update the usage badge"
+          git push -q --force \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" badges
